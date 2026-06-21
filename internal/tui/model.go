@@ -29,6 +29,11 @@ type Model struct {
 	width      int
 	height     int
 	program    *tea.Program
+
+	startInPicker bool
+	pickerMode    bool
+	pickerEntries []conversation.Entry
+	pickerIdx     int
 }
 
 func NewModel(cfg config.Config, cfgPath string) (*Model, error) {
@@ -81,10 +86,19 @@ func NewModel(cfg config.Config, cfgPath string) (*Model, error) {
 	}, nil
 }
 
-func (m *Model) Init() tea.Cmd { return textinput.Blink }
+func (m *Model) Init() tea.Cmd {
+	if m.startInPicker {
+		return tea.Batch(textinput.Blink, m.openPicker())
+	}
+	return textinput.Blink
+}
 
 // SetProgram wires the Bubble Tea program into the model so background
 // goroutines can push messages via program.Send.
 func (m *Model) SetProgram(p *tea.Program) { m.program = p }
+
+// StartInPicker tells Init to open the resume picker before the user has
+// typed anything — used by the `fastmind resume` subcommand.
+func (m *Model) StartInPicker() { m.startInPicker = true }
 
 func (m *Model) currentModel() string { return m.cfg.Models[m.currentIdx] }

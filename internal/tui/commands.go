@@ -5,6 +5,7 @@ import (
 	"os/exec"
 
 	"github.com/andrewnageh/fast-mind/internal/config"
+	"github.com/andrewnageh/fast-mind/internal/conversation"
 	"github.com/andrewnageh/fast-mind/internal/ollama"
 	"github.com/andrewnageh/fast-mind/internal/title"
 
@@ -18,6 +19,11 @@ type (
 	savedMsg  struct{ path string }
 	errMsg    struct{ err error }
 	editedMsg struct{ err error }
+	picksMsg  struct{ entries []conversation.Entry }
+	loadedMsg struct {
+		conv *conversation.Conversation
+		path string
+	}
 )
 
 // startStream kicks off a streaming chat request. The goroutine pushes
@@ -95,6 +101,36 @@ func (m *Model) handleEscape() tea.Cmd {
 	return tea.ExecProcess(cmd, func(err error) tea.Msg {
 		return editedMsg{err: err}
 	})
+}
+
+// openPicker scans the conversation dir for transcripts. The resulting
+// picksMsg flips the model into picker mode in Update.
+func (m *Model) openPicker() tea.Cmd {
+	dir := m.cfg.ConvDir
+	return func() tea.Msg {
+		entries, err := conversation.List(dir)
+		if err != nil {
+			return errMsg{err: err}
+		}
+		return picksMsg{entries: entries}
+	}
+}
+
+// openPicked loads the highlighted transcript. The Conversation it produces
+// will keep writing to the same file, so resumed chats append in place
+// instead of forking a new YYYY-MM-DD-HHMMSS file.
+func (m *Model) openPicked() tea.Cmd {
+	if len(m.pickerEntries) == 0 {
+		return nil
+	}
+	path := m.pickerEntries[m.pickerIdx].Path
+	return func() tea.Msg {
+		conv, err := conversation.Load(path)
+		if err != nil {
+			return errMsg{err: err}
+		}
+		return loadedMsg{conv: conv, path: path}
+	}
 }
 
 func (m *Model) cycleModel() {

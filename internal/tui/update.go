@@ -1,12 +1,35 @@
 package tui
 
 import (
+	"path/filepath"
+
 	"github.com/andrewnageh/fast-mind/internal/ollama"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case picksMsg:
+		m.pickerMode = true
+		m.pickerEntries = msg.entries
+		m.pickerIdx = 0
+		m.err = nil
+		return m, nil
+
+	case loadedMsg:
+		m.conv = msg.conv
+		m.savedPath = msg.path
+		m.pickerMode = false
+		m.statusLine = "resumed " + filepath.Base(msg.path)
+		m.refreshViewport()
+		return m, nil
+	}
+
+	if m.pickerMode {
+		return m.updatePicker(msg)
+	}
+
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
@@ -18,6 +41,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch msg.String() {
 		case "ctrl+c":
 			return m, tea.Quit
+		case "ctrl+r":
+			return m, m.openPicker()
 		case "tab":
 			m.cycleModel()
 			return m, nil
@@ -83,4 +108,38 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.input, cmd = m.input.Update(msg)
 	cmds = append(cmds, cmd)
 	return m, tea.Batch(cmds...)
+}
+
+// updatePicker handles keypresses while the resume picker is open. WindowSize
+// is forwarded to layout so the picker re-flows with the terminal.
+func (m *Model) updatePicker(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width = msg.Width
+		m.height = msg.Height
+		m.layout()
+		return m, nil
+
+	case tea.KeyMsg:
+		switch msg.String() {
+		case "ctrl+c":
+			return m, tea.Quit
+		case "esc":
+			m.pickerMode = false
+			return m, nil
+		case "up", "k":
+			if m.pickerIdx > 0 {
+				m.pickerIdx--
+			}
+			return m, nil
+		case "down", "j":
+			if m.pickerIdx < len(m.pickerEntries)-1 {
+				m.pickerIdx++
+			}
+			return m, nil
+		case "enter":
+			return m, m.openPicked()
+		}
+	}
+	return m, nil
 }

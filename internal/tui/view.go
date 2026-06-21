@@ -1,8 +1,10 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 
+	"github.com/andrewnageh/fast-mind/internal/conversation"
 	"github.com/charmbracelet/lipgloss"
 )
 
@@ -16,6 +18,10 @@ var (
 )
 
 func (m *Model) View() string {
+	if m.pickerMode {
+		return m.viewPicker()
+	}
+
 	var b strings.Builder
 
 	b.WriteString(bold.Render("fast-mind"))
@@ -80,6 +86,54 @@ func (m *Model) refreshViewport() {
 	}
 	m.viewport.SetContent(b.String())
 	m.viewport.GotoBottom()
+}
+
+func (m *Model) viewPicker() string {
+	var b strings.Builder
+	b.WriteString(bold.Render("fast-mind"))
+	b.WriteString(" ")
+	b.WriteString(dim.Render("@ " + m.cfg.Host))
+	b.WriteString("\n")
+	b.WriteString(dim.Render("resume — ↑/↓ pick · Enter open · Esc back"))
+	b.WriteString("\n\n")
+
+	if len(m.pickerEntries) == 0 {
+		b.WriteString(dim.Render("no transcripts in " + m.cfg.ConvDir))
+		return b.String()
+	}
+
+	// Reserve 4 header rows; clamp to a minimum so the picker is usable
+	// even before the first WindowSizeMsg arrives.
+	rows := m.height - 4
+	if rows < 5 {
+		rows = 5
+	}
+	start := 0
+	if m.pickerIdx >= rows {
+		start = m.pickerIdx - rows + 1
+	}
+	end := start + rows
+	if end > len(m.pickerEntries) {
+		end = len(m.pickerEntries)
+	}
+	for i := start; i < end; i++ {
+		line := formatPickerLine(m.pickerEntries[i])
+		if i == m.pickerIdx {
+			b.WriteString(humanTag.Render("› " + line))
+		} else {
+			b.WriteString("  " + line)
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+func formatPickerLine(e conversation.Entry) string {
+	title := e.Title
+	if title == "" {
+		title = dim.Render("(untitled)")
+	}
+	return fmt.Sprintf("%s  %s", e.Mod.Format("2006-01-02 15:04"), title)
 }
 
 func (m *Model) layout() {

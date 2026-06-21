@@ -5,11 +5,22 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/andrewnageh/fast-mind/internal/ollama"
 )
+
+const (
+	humanHeader = "## 🙋 human"
+	botHeader   = "## 🤖 computer"
+)
+
+// stampRe matches a transcript filename stem: a 17-char timestamp, optionally
+// followed by a `-<slug>` tail. Used by both Load and List to recover Stamp
+// and Title from disk so resumed conversations keep writing to the same file.
+var stampRe = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2}-\d{6})(?:-(.+))?$`)
 
 // Conversation holds the message history plus everything needed to compute
 // and write the persisted markdown file.
@@ -81,13 +92,114 @@ func (c *Conversation) Markdown() string {
 	}
 	fmt.Fprintf(&b, "# %s\n\n", title)
 	for _, m := range c.Messages {
-		role := "🤖 computer"
+		header := botHeader
 		if m.Role == "user" {
-			role = "🙋 human"
+			header = humanHeader
 		}
-		fmt.Fprintf(&b, "## %s\n\n%s\n\n", role, m.Content)
+		fmt.Fprintf(&b, "%s\n\n%s\n\n", header, m.Content)
 	}
 	return b.String()
+}
+
+// Entry is one transcript discovered by List — enough metadata for the
+// resume picker to render and sort without re-reading file contents.
+type Entry struct {
+	Path  string
+	Stamp string
+	Title string
+	Mod   time.Time
+}
+
+// List enumerates *.md transcripts under dir, newest first by mtime, so the
+// resume picker shows the most recently touched conversations on top.
+func List(dir string) ([]Entry, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var out []Entry
+	for _, e := range entries {
+		if e.IsDir() || filepath.Ext(e.Name()) != ".md" {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		stamp, title := parseStem(strings.TrimSuffix(e.Name(), ".md"))
+		out = append(out, Entry{
+			Path:  filepath.Join(dir, e.Name()),
+			Stamp: stamp,
+			Title: title,
+			Mod:   info.ModTime(),
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Mod.After(out[j].Mod) })
+	return out, nil
+}
+
+// Load parses a markdown transcript previously written by Save and returns a
+// Conversation that will rewrite the *same* file on the next Save — Stamp and
+// Title are recovered from the filename so Path() stays stable.
+func Load(path string) (*Conversation, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		abs = path
+	}
+	stamp, title := parseStem(strings.TrimSuffix(filepath.Base(abs), ".md"))
+	return &Conversation{
+		SaveDir:  filepath.Dir(abs),
+		Stamp:    stamp,
+		Title:    title,
+		Messages: parseMessages(string(data)),
+	}, nil
+}
+
+func parseStem(stem string) (stamp, title string) {
+	if m := stampRe.FindStringSubmatch(stem); m != nil {
+		return m[1], m[2]
+	}
+	return stem, ""
+}
+
+// parseMessages walks the markdown line-by-line, switching role on the exact
+// human/computer headers Save emits. Anything before the first header is
+// dropped (the leading `# title` block).
+func parseMessages(body string) []ollama.Message {
+	var (
+		msgs []ollama.Message
+		role string
+		buf  []string
+	)
+	flush := func() {
+		if role == "" {
+			return
+		}
+		content := strings.Trim(strings.Join(buf, "\n"), "\n")
+		msgs = append(msgs, ollama.Message{Role: role, Content: content})
+		buf = buf[:0]
+	}
+	for _, line := range strings.Split(body, "\n") {
+		switch line {
+		case humanHeader:
+			flush()
+			role = "user"
+			continue
+		case botHeader:
+			flush()
+			role = "assistant"
+			continue
+		}
+		if role != "" {
+			buf = append(buf, line)
+		}
+	}
+	flush()
+	return msgs
 }
 
 var slugStrip = regexp.MustCompile(`[^a-z0-9-]+`)

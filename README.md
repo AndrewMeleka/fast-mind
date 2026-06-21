@@ -79,6 +79,8 @@ directory to `$PATH` if it isn't already.
 fastmind                            # save transcripts to ./fastmind/ (created if missing)
 fastmind -c ~/notes/chats           # save transcripts somewhere else
 fastmind --conversation-dir ./ai    # long form of -c
+fastmind resume                     # pick a saved transcript and keep chatting
+fastmind resume -c ~/notes/chats    # resume from a non-default dir
 ```
 
 In tmux, `prefix + C-g` opens an 80% × 80% popup. The binding passes
@@ -99,9 +101,13 @@ under **`~/fastmind/`** regardless of which pane you were in.
 | `Enter`                   | Submit the current prompt                                    |
 | `Enter` on empty line     | Quit                                                         |
 | `Tab`                     | Cycle to the next configured model and persist `default_model` |
+| `Ctrl-R`                  | Open the resume picker for saved transcripts in the current `-c` dir |
 | `Esc`                     | Open the saved transcript in `nvim` (or quit if empty)       |
 | `↑` / `↓` / PgUp / PgDn   | Scroll the chat viewport                                     |
 | `Ctrl-C`                  | Force quit                                                   |
+
+In the resume picker: `↑`/`↓` (or `k`/`j`) move, `Enter` resumes, `Esc`
+cancels back to the current chat.
 
 ## Configuration
 
@@ -173,6 +179,14 @@ what does idiomatic go look like?
 The file is rewritten after every turn — if you nuke the popup mid-stream,
 nothing is lost. The filename starts as `YYYY-MM-DD-HHMMSS.md` and is
 renamed to `YYYY-MM-DD-HHMMSS-<slug>.md` once the title generator returns.
+
+## Resuming a saved conversation
+
+Either launch with `fastmind resume`, or hit `Ctrl-R` inside the TUI. The
+picker lists `*.md` files in the current `-c` dir, newest first. `Enter`
+parses the file back into message history and points autosave at the same
+file — new turns append in place rather than starting a new transcript.
+`Esc` cancels back to whatever you were doing before.
 
 ## Project layout
 
