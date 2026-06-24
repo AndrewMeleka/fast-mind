@@ -45,33 +45,48 @@ editor.
 
 ## Install
 
-### Prerequisites
+### Quick install (prebuilt binary)
 
-- Go 1.22+
-- `nvim` on `$PATH` (for the `Esc → open transcript` hotkey)
-- Network access to your Ollama host
-
-### Via the dotfiles bootstrap
-
-The repo's `install.sh` / `install-fedora.sh` install Go, `bat`, `glow`,
-build `fastmind` with `go install ./cmd/fastmind`, and link the tmux config
-that binds `C-g` to launch the popup:
+Downloads the latest release for your OS/arch and drops the `fastmind` binary
+into `/usr/local/bin` (or `~/.local/bin`). No clone, no toolchain:
 
 ```sh
-bash install.sh          # macOS or apt-based Linux
-bash install-fedora.sh   # Fedora / RHEL-family
+curl -fsSL https://raw.githubusercontent.com/AndrewMeleka/fastmind/main/install.sh | sh
 ```
 
-### Manually
+Overrides:
 
 ```sh
-cd fast-mind
-go mod tidy
-go install ./cmd/fastmind
+# pin a version
+curl -fsSL https://raw.githubusercontent.com/AndrewMeleka/fastmind/main/install.sh | FASTMIND_VERSION=v0.1.0 sh
+# choose the install dir
+curl -fsSL https://raw.githubusercontent.com/AndrewMeleka/fastmind/main/install.sh | FASTMIND_INSTALL_DIR="$HOME/bin" sh
+```
+
+Linux and macOS (amd64 / arm64) ship prebuilt binaries. Other platforms should
+build from source (below).
+
+### With Go
+
+```sh
+go install github.com/andrewnageh/fast-mind/cmd/fastmind@latest
 ```
 
 `go install` drops the binary at `$(go env GOPATH)/bin/fastmind` — add that
 directory to `$PATH` if it isn't already.
+
+### From source
+
+```sh
+git clone https://github.com/AndrewMeleka/fastmind && cd fastmind
+go mod tidy
+go install ./cmd/fastmind
+```
+
+### Prerequisites (runtime)
+
+- `nvim` on `$PATH` (for the `Esc → open transcript` hotkey)
+- Network access to your Ollama host
 
 ## Run
 

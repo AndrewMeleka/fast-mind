@@ -1,0 +1,61 @@
+# GoReleaser configuration — https://goreleaser.com
+# Build with:  goreleaser release --clean   (on a tag)
+#       test:  goreleaser build --snapshot --clean
+version: 2
+
+project_name: fastmind
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: fastmind
+    main: ./cmd/fastmind
+    binary: fastmind
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X main.version={{.Version}}
+      - -X main.commit={{.Commit}}
+      - -X main.date={{.Date}}
+
+archives:
+  - id: fastmind
+    # Produces e.g. fastmind_0.1.0_darwin_arm64.tar.gz — install.sh relies on
+    # this exact name layout, so keep them in sync if you change it.
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    formats: [tar.gz]
+    files:
+      - README.md
+
+checksum:
+  name_template: "checksums.txt"
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+      - Merge pull request
+      - Merge branch
+
+release:
+  github:
+    owner: AndrewMeleka
+    name: fastmind
+  draft: false
+  prerelease: auto

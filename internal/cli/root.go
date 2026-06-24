@@ -29,6 +29,13 @@ var rootCmd = &cobra.Command{
 	},
 }
 
+func SetVersion(version, commit, date string) {
+	rootCmd.Version = version
+	rootCmd.SetVersionTemplate(
+		fmt.Sprintf("fastmind {{.Version}}\ncommit: %s\nbuilt:  %s\n", commit, date),
+	)
+}
+
 var resumeCmd = &cobra.Command{
 	Use:          "resume",
 	Short:        "Pick a saved transcript and continue chatting in it",
