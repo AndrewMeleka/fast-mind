@@ -53,6 +53,27 @@ changelog:
       - Merge pull request
       - Merge branch
 
+# Casks/fastmind.rb in this repo, so it doubles as a tap:
+#   brew tap AndrewMeleka/fastmind https://github.com/AndrewMeleka/fastmind
+#   brew install --cask AndrewMeleka/fastmind/fastmind
+homebrew_casks:
+  - name: fastmind
+    ids:
+      - fastmind
+    repository:
+      owner: AndrewMeleka
+      name: fastmind
+      branch: main
+    directory: Casks
+    homepage: https://github.com/AndrewMeleka/fastmind
+    description: Terminal chat client for Ollama
+    binaries:
+      - fastmind
+    commit_author:
+      name: goreleaserbot
+      email: bot@goreleaser.com
+    commit_msg_template: "brew: fastmind {{ .Tag }}"
+
 release:
   github:
     owner: AndrewMeleka
